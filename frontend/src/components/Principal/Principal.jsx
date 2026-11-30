@@ -202,6 +202,13 @@ const getGroupKeyForPath = (pathname) =>
       (pathname === item.path || pathname.startsWith(`${item.path}/`)),
   )?.key || null;
 
+const getMedicationSectionForPath = (pathname) => {
+  if (!pathname.startsWith("/medicamentos/")) return null;
+  return pathname === "/medicamentos/dolor" || pathname.startsWith("/medicamentos/dolor/")
+    ? "dolor"
+    : "med";
+};
+
 function LogoutModal({ open, onClose, onConfirm }) {
   useEffect(() => {
     if (!open) return undefined;
@@ -259,10 +266,9 @@ export default function Principal() {
   const [openGroupKey, setOpenGroupKey] = useState(() =>
     getGroupKeyForPath(location.pathname),
   );
-  const [openMedicationSections, setOpenMedicationSections] = useState(() => ({
-    med: location.pathname.startsWith("/medicamentos/") && !location.pathname.startsWith("/medicamentos/dolor"),
-    dolor: location.pathname.startsWith("/medicamentos/dolor"),
-  }));
+  const [openMedicationSection, setOpenMedicationSection] = useState(() =>
+    getMedicationSectionForPath(location.pathname),
+  );
   const groupClickTimer = useRef(null);
   const logoutInProgress = useRef(false);
 
@@ -281,11 +287,12 @@ export default function Principal() {
   useEffect(() => {
     setDrawerOpen(false);
     setOpenGroupKey(getGroupKeyForPath(location.pathname));
-    if (location.pathname.startsWith("/medicamentos/")) {
-      const section = location.pathname.startsWith("/medicamentos/dolor") ? "dolor" : "med";
-      setOpenMedicationSections((previous) => ({ ...previous, [section]: true }));
-    }
+    setOpenMedicationSection(getMedicationSectionForPath(location.pathname));
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (openGroupKey !== "medicamentos") setOpenMedicationSection(null);
+  }, [openGroupKey]);
 
   useEffect(
     () => () => {
@@ -787,7 +794,7 @@ export default function Principal() {
                         { key: "dolor", label: "Tratamiento del dolor" },
                       ].map((section) => {
                         const children = item.children.filter((child) => child.key.startsWith(`${section.key}-`));
-                        const sectionOpen = openMedicationSections[section.key];
+                        const sectionOpen = groupOpen && openMedicationSection === section.key;
                         const sectionActive = children.some((child) => location.pathname === child.path || location.pathname.startsWith(`${child.path}/`));
                         return (
                           <div className={`pp-navSection ${sectionOpen ? "is-open" : ""}`} key={section.key}>
@@ -796,7 +803,8 @@ export default function Principal() {
                               className={`pp-navSub__item pp-navSection__toggle ${sectionActive ? "is-active" : ""}`}
                               aria-expanded={sectionOpen}
                               aria-controls={`pp-nav-section-${section.key}`}
-                              onClick={() => setOpenMedicationSections((previous) => ({ ...previous, [section.key]: !previous[section.key] }))}
+                              tabIndex={groupOpen ? undefined : -1}
+                              onClick={() => setOpenMedicationSection((current) => current === section.key ? null : section.key)}
                             >
                               <span className="pp-navSub__label">{section.label}</span>
                               <FontAwesomeIcon className="pp-navSection__chevron" icon={faChevronDown} />

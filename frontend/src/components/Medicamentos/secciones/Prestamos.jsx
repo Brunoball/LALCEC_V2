@@ -306,7 +306,6 @@ export default function Prestamos() {
           <div className="mov-gridCell med-loan-person" role="cell"><div className="med-loan-cell-content" style={{ display: 'grid', gap: 3, minWidth: 0, width: '100%' }}>
             <span className="med-loan-person__name" title={p.socio || undefined}>{p.socio || '—'}</span>
             <span className="med-cell-secondary" title={documento}>{documento}</span>
-            {p.paciente_nombre ? <span className="med-cell-secondary" title={`Paciente: ${p.paciente_nombre}`}>Paciente: {p.paciente_nombre}</span> : null}
           </div></div>
           <div className="mov-gridCell is-center med-loan-dates" role="cell">
             <strong>{fecha(p.fecha_entrega)}</strong>

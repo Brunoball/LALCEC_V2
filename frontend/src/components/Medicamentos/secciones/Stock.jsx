@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faPen, faBan, faRotateLeft, faClockRotateLeft, faInbox, faPills, faBoxesStacked } from '@fortawesome/free-solid-svg-icons';
+import { faPen, faBan, faRotateLeft, faClockRotateLeft, faInbox, faPills, faBoxesStacked, faSnowflake } from '@fortawesome/free-solid-svg-icons';
 import { ModulePage } from '../../Global/ModulePage';
 import GlobalDivTable from '../../Global/GlobalDivTable';
 import GlobalPagination from '../../Global/GlobalPagination';
@@ -319,7 +319,17 @@ export default function Stock({ sector = 'MEDICAMENTOS' }) {
         {shown.map(m => <div key={m.id_medicamento} role="row" className={`mov-gridTable mov-gridTable--row global-divTable__row med-grid--stock-simple ${section === 'ACTIVOS' ? `med-grid--stock-expiry med-expiry-row ${estadoVencimiento(m.fecha_vencimiento)}` : ''}`}>
           <div role="cell" className="mov-gridCell entity-main-cell"><strong>{m.nombre_comercial}</strong><span className="med-cell-secondary">{m.droga}</span></div>
           <div role="cell" className="mov-gridCell">{m.laboratorio || '—'}</div>
-          <div role="cell" className="mov-gridCell entity-main-cell"><span>{m.presentacion}{num(m.cadena_frio) === 1 ? ' · ❄ Cadena de frío' : ''}</span><span className="med-cell-secondary">Dosis: {mostrarDosis(m.dosis, m.unidad_dosis)}</span></div>
+          <div role="cell" className="mov-gridCell entity-main-cell">
+            <span className="med-stock-presentation">
+              <span className="med-stock-presentation__name" title={m.presentacion}>{m.presentacion}</span>
+              {num(m.cadena_frio) === 1 && (
+                <span className="med-stock-presentation__cold" role="img" aria-label="Requiere cadena de frío" title="Requiere cadena de frío">
+                  <FontAwesomeIcon icon={faSnowflake} aria-hidden="true" />
+                </span>
+              )}
+            </span>
+            <span className="med-cell-secondary">Dosis: {mostrarDosis(m.dosis, m.unidad_dosis)}</span>
+          </div>
           <div role="cell" className="mov-gridCell entity-main-cell"><strong>{m.stock_actual}</strong><span className="med-cell-secondary">{unidadStockPlural(m.unidad_stock, m.stock_actual)}</span></div>
           {section === 'ACTIVOS' ? <div role="cell" className="mov-gridCell entity-main-cell med-expiry-cell"><strong className="med-expiry-date">{fecha(m.fecha_vencimiento)}</strong><span className="med-cell-secondary">{textoVencimiento(m.fecha_vencimiento)}</span></div> : null}
           {section === 'ACTIVOS' ? <div role="cell" className="mov-gridCell entity-main-cell">{fecha(m.ultimo_ingreso)}<span className="med-cell-secondary">{nombreOrigen(catalogos, m.ultimo_origen)}</span></div>

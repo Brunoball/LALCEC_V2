@@ -12,7 +12,7 @@ import { useMedicamentos } from '../hooks/useMedicamentos';
 import { Campos, Campo, op } from '../modales/CamposMedicamentos';
 import MedicamentosTabs from '../modales/MedicamentosTabs';
 import MedModalInfo from '../modales/MedModalInfo';
-import { fecha, dinero, num, vigenteParaEntrega, unidadStockPlural } from '../utils/medicamentosUtils';
+import { fecha, num, vigenteParaEntrega, unidadStockPlural } from '../utils/medicamentosUtils';
 import { PRESENTACIONES_SECTOR } from '../utils/medicamentosSelectores';
 import '../Medicamentos.css';
 
@@ -189,7 +189,7 @@ export default function EntregasDolor() {
       {error ? <p className="med-inline-danger" role="alert">{error}</p> : null}
       <GlobalDivTable ariaLabel="Entregas de Tratamiento del dolor" className="med-table"
         gridClassName="med-grid--entregas" loading={loading} empty={!loading && !error && !registros.length}
-        skeletonActionColumn={write} columns={[{ label: 'Fecha', align: 'center' }, 'Tratamientos', 'Persona que retira', 'Modalidad', 'Observaciones', { label: 'Acciones', align: 'center' }]}>
+        skeletonActionColumn={write} columns={[{ label: 'Fecha', align: 'center' }, 'Tratamientos', 'Persona que retira', 'Observaciones', { label: 'Acciones', align: 'center' }]}>
         {registros.map(entrega => <div role="row" key={`${entrega.tipo_registro}-${entrega.id_registro}`}
           className="mov-gridTable mov-gridTable--row global-divTable__row med-grid--entregas">
           <div role="cell" className="mov-gridCell is-center">{fecha(entrega.fecha_movimiento)}</div>
@@ -202,11 +202,6 @@ export default function EntregasDolor() {
           <div role="cell" className="mov-gridCell med-entrega-persona">
             <span>{entrega.receptor || 'No informado (histórico)'}</span>
             {entrega.paciente_nombre ? <span className="med-cell-secondary">Paciente: {entrega.paciente_nombre}</span> : null}
-          </div>
-          <div role="cell" className="mov-gridCell med-entrega-cobro is-right">
-            {entrega.tipo_registro === 'COBRADA'
-              ? <><strong>Cobro histórico: {dinero(entrega.importe)}</strong><span className="med-cell-secondary"> {entrega.medio_pago || '—'}</span></>
-              : <span className="med-cell-secondary">{entrega.tipo_registro === 'GRATUITA' ? 'Sin cargo' : 'Sin cargo (histórico)'}</span>}
           </div>
           <div role="cell" className="mov-gridCell">
             <ObservacionEntrega detalle={entrega.detalle} onVer={(texto, boton) => {
