@@ -1,8 +1,9 @@
 const {test,expect}=require('./fixtures/auth.fixture');
 const {apiCall,apiResult}=require('./helpers/api.helper');
-const {createMedicine,createBorrower,medFixture,entryFixture,futureIso,loanPeople,monthsAgoIso,backdateLoan}=require('./helpers/medicamentos.helper');
+const {createMedicine,createBorrower,medFixture,entryFixture,futureIso,loanPeople,loanAgeCutoffIso,backdateLoan}=require('./helpers/medicamentos.helper');
+const loanAlerts = request => apiCall(request, 'medicamentos_alertas', { params: { tipo: 'PRESTAMO' } });
 const findAlert=async(request,id)=>{
-  const response=await apiCall(request,'medicamentos_alertas',{params:{tipo:'PRESTAMO'}});
+  const response=await loanAlerts(request);
   return(response.registros||[]).find(x=>Number(x.id_referencia)===Number(id));
 };
 
@@ -71,16 +72,16 @@ test.describe('Medicamentos: alertas de vencimiento y devolución de préstamos'
     const id=loan.id_prestamo;
     const fila=async()=>(await apiCall(request,'medicamentos_prestamos',{params:{buscar:people.nombre_receptor}})).registros.find(p=>Number(p.id_prestamo)===Number(id));
 
-    // Menos de un mes: sin alerta.
-    await backdateLoan(request,id,monthsAgoIso(1,1));
+    const { hoy } = await loanAlerts(request);
+
+    // Usar el corte de mañana mantiene el préstamo sin alerta si la prueba cruza la medianoche.
+    const sinAlerta = futureIso(1, loanAgeCutoffIso(futureIso(1, hoy), 1));
+    await backdateLoan(request,id,sinAlerta);
     expect(await findAlert(request,id)).toBeUndefined();
     expect((await fila()).alerta_devolucion).toBeNull();
 
-    // Al cumplir un mes calendario: AMARILLA, una sola alerta para el préstamo.
-    // Entrega hace 1 mes y 10 días: la fecha objetivo de la amarilla (entrega + 1 mes)
-    // queda en el pasado y nunca coincide con la de la roja que se prueba después.
-    // (En uso real la entrega no cambia, así que entrega+1 mes y entrega+3 meses son siempre distintas.)
-    const unMes=monthsAgoIso(1,-10);
+    // La amarilla ya aplicaba hace una semana y su fecha objetivo queda antes que la de la roja.
+    const unMes = loanAgeCutoffIso(futureIso(-7, hoy), 1);
     await backdateLoan(request,id,unMes);
     let alerta=await findAlert(request,id);
     expect(alerta).toMatchObject({tipo:'PRESTAMO',nivel:'AMARILLA',fecha_entrega:unMes});
@@ -90,8 +91,8 @@ test.describe('Medicamentos: alertas de vencimiento y devolución de préstamos'
     expect(await findAlert(request,id)).toBeUndefined();
 
     // A los tres meses aparece la ROJA aunque la amarilla se haya descartado; nunca ambas.
-    await backdateLoan(request,id,monthsAgoIso(3));
-    const todas=(await apiCall(request,'medicamentos_alertas',{params:{tipo:'PRESTAMO'}})).registros.filter(x=>Number(x.id_referencia)===Number(id));
+    await backdateLoan(request,id,loanAgeCutoffIso(hoy, 3));
+    const todas=(await loanAlerts(request)).registros.filter(x=>Number(x.id_referencia)===Number(id));
     expect(todas).toHaveLength(1);
     expect(todas[0].nivel).toBe('ROJA');
     expect((await fila()).alerta_devolucion).toBe('ROJA');
@@ -109,7 +110,8 @@ test.describe('Medicamentos: alertas de vencimiento y devolución de préstamos'
   test('préstamo antiguo sin fecha prevista también alerta y al cerrarlo desaparece',async({request})=>{
     const fx=await createMedicine(request,{first:entryFixture({cantidad:2})});
     const loan=await apiCall(request,'medicamentos_prestar',{method:'POST',data:{...loanPeople(),items:[{id_medicamento:fx.id,cantidad:1}],sena:'0'}});
-    await backdateLoan(request,loan.id_prestamo,monthsAgoIso(4));
+    const { hoy } = await loanAlerts(request);
+    await backdateLoan(request,loan.id_prestamo,loanAgeCutoffIso(hoy, 4));
     expect(await findAlert(request,loan.id_prestamo)).toMatchObject({nivel:'ROJA'});
     await apiCall(request,'medicamentos_cerrar',{method:'POST',data:{id_prestamo:loan.id_prestamo}});
     expect(await findAlert(request,loan.id_prestamo)).toBeUndefined();

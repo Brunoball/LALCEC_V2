@@ -4,9 +4,8 @@ const { todayIso, uniqueSuffix } = require('./data.helper');
 const { personData } = require('../fixtures/socios.fixture');
 const { createPerson } = require('./entities.helper');
 
-const futureIso = (days = 365) => {
-  // Para la fecha de vencimiento no dependemos de un día fijo del calendario.
-  const [y,m,d] = todayIso().split('-').map(Number);
+const futureIso = (days = 365, from = todayIso()) => {
+  const [y,m,d] = from.split('-').map(Number);
   return new Date(Date.UTC(y, m-1, d+days)).toISOString().slice(0,10);
 };
 
@@ -146,13 +145,18 @@ function loanPeople(overrides = {}) {
   };
 }
 
-/** Fecha ISO desplazada en meses calendario (con el mismo recorte de fin de mes que MySQL). */
-function monthsAgoIso(months, extraDays = 0) {
-  const [y, m, d] = todayIso().split('-').map(Number);
-  const target = new Date(Date.UTC(y, m - 1 - months, 1));
-  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
-  target.setUTCDate(Math.min(d, lastDay) + extraDays);
-  return target.toISOString().slice(0, 10);
+/** Última fecha de entrega cuyo aniversario de la cantidad indicada de meses ya se cumple. */
+function loanAgeCutoffIso(today, months) {
+  const [year, month, day] = today.split('-').map(Number);
+  const daysInCurrentMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const cutoff = new Date(Date.UTC(year, month - months, 0));
+
+  // Si hoy termina el mes, MySQL recorta al día de hoy todos los aniversarios
+  // de fechas de entrega cuyo día no existe en este mes.
+  if (day < daysInCurrentMonth) {
+    cutoff.setUTCDate(Math.min(day, cutoff.getUTCDate()));
+  }
+  return cutoff.toISOString().slice(0, 10);
 }
 
 /** Fixture protegido: retrotrae la entrega de un préstamo E2E para probar alertas por antigüedad. */
@@ -166,5 +170,5 @@ async function backdateLoan(request, idPrestamo, fechaEntrega) {
 module.exports = {
   futureIso, medFixture, entryFixture, medioPago, accountingNames, requireAccountingOptions,
   createMedicine, createBorrower, stockOf, movementsOf, assertError,
-  loanPeople, monthsAgoIso, backdateLoan,
+  loanPeople, loanAgeCutoffIso, backdateLoan,
 };
