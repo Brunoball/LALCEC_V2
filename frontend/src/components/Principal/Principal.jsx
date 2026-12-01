@@ -6,6 +6,8 @@ import {
   faBars,
   faChartLine,
   faChevronDown,
+  faChevronLeft,
+  faChevronRight,
   faGear,
   faPills,
   faReceipt,
@@ -103,6 +105,17 @@ const NAV_ITEMS = [
 ];
 
 const GROUP_CLICK_DELAY = 0;
+const SIDEBAR_STORAGE_KEY = "lalcec.sidebar.expanded";
+const MOBILE_NAV_QUERY = "(max-width: 720px)";
+
+const getInitialSidebarExpanded = () => {
+  try {
+    // Abierto por defecto; la elección manual se conserva al recargar.
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) !== "false";
+  } catch {
+    return true;
+  }
+};
 
 const toBotNumber = (value) => {
   const number = Number(value);
@@ -261,6 +274,10 @@ export default function Principal() {
   const navigate = useNavigate();
   const session = getSession();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sidebarExpanded, setSidebarExpanded] = useState(getInitialSidebarExpanded);
+  const [isMobileNavigation, setIsMobileNavigation] = useState(() =>
+    window.matchMedia?.(MOBILE_NAV_QUERY)?.matches ?? false,
+  );
   const [perfilOpen, setPerfilOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [openGroupKey, setOpenGroupKey] = useState(() =>
@@ -283,6 +300,29 @@ export default function Principal() {
   const botNotificationAudioContextRef = useRef(null);
   const previousBotChatsRef = useRef([]);
   const firstBotChatsLoadRef = useRef(true);
+
+  useEffect(() => {
+    const query = window.matchMedia?.(MOBILE_NAV_QUERY);
+    if (!query) return undefined;
+    const onChange = (event) => {
+      setIsMobileNavigation(event.matches);
+      setDrawerOpen(false);
+    };
+    if (query.addEventListener) {
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    }
+    query.addListener(onChange);
+    return () => query.removeListener(onChange);
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(sidebarExpanded));
+    } catch {
+      // El menú sigue funcionando si el navegador bloquea el almacenamiento.
+    }
+  }, [sidebarExpanded]);
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -541,12 +581,31 @@ export default function Principal() {
     groupClickTimer.current = null;
   };
 
+  const toggleNavigation = () => {
+    if (isMobileNavigation) {
+      setDrawerOpen((current) => !current);
+    } else {
+      setSidebarExpanded((current) => !current);
+    }
+  };
+
+  const navigationExpanded = isMobileNavigation ? drawerOpen : sidebarExpanded;
+  const navigationToggleLabel = navigationExpanded ? "Contraer menú" : "Expandir menú";
+
   const toggleGroup = (item, event) => {
     clearGroupClickTimer();
 
     // El segundo clic pertenece al doble clic: la navegación se resuelve
     // exclusivamente en handleGroupDoubleClick.
     if (event.detail > 1) return;
+
+    // En modo compacto, los iconos siguen siendo accesos directos.
+    // Solo el botón de la barra superior modifica el ancho del menú.
+    if (!isMobileNavigation && !sidebarExpanded) {
+      setOpenGroupKey(item.key);
+      navigate(item.defaultPath || item.path);
+      return;
+    }
 
     groupClickTimer.current = setTimeout(() => {
       setOpenGroupKey((currentKey) =>
@@ -559,6 +618,7 @@ export default function Principal() {
   const handleGroupDoubleClick = (item, event) => {
     event.preventDefault();
     clearGroupClickTimer();
+    if (!isMobileNavigation && !sidebarExpanded) return;
     setOpenGroupKey(item.key);
     setDrawerOpen(false);
     navigate(item.defaultPath || item.path);
@@ -595,10 +655,13 @@ export default function Principal() {
           <button
             className="pp-burger"
             type="button"
-            onClick={() => setDrawerOpen(true)}
-            aria-label="Abrir menú"
+            onClick={toggleNavigation}
+            aria-label={navigationToggleLabel}
+            aria-expanded={navigationExpanded}
+            aria-controls="pp-main-sidebar"
+            title={navigationToggleLabel}
           >
-            <FontAwesomeIcon icon={faBars} />
+            <FontAwesomeIcon icon={isMobileNavigation ? faBars : sidebarExpanded ? faChevronLeft : faChevronRight} />
           </button>
           <div className="mov-topbar__logo mov-topbar__appBrand">
             <span className="mov-topbar__appBrandMark mov-topbar__appBrandMark--image">
@@ -649,7 +712,10 @@ export default function Principal() {
         className={`pp-drawerOverlay ${drawerOpen ? "is-open" : ""}`}
         onMouseDown={() => setDrawerOpen(false)}
       />
-      <aside className={`pp-sidebar ${drawerOpen ? "is-drawerOpen" : ""}`}>
+      <aside
+        id="pp-main-sidebar"
+        className={`pp-sidebar ${sidebarExpanded ? "is-expanded" : "is-collapsed"} ${drawerOpen ? "is-drawerOpen" : ""}`}
+      >
         <div className="pp-drawerHeader">
           <div
             className="pp-drawerBrand"
@@ -669,6 +735,8 @@ export default function Principal() {
             className="pp-drawerClose"
             type="button"
             onClick={() => setDrawerOpen(false)}
+            aria-label="Cerrar menú"
+            title="Cerrar menú"
           >
             <FontAwesomeIcon icon={faXmark} />
           </button>
@@ -697,6 +765,7 @@ export default function Principal() {
             const groupOpen = Boolean(
               item.children && openGroupKey === item.key,
             );
+            const groupVisible = groupOpen && (isMobileNavigation || sidebarExpanded);
             return (
               <div
                 className={`pp-navGroup ${item.children ? "has-sub" : ""} ${groupOpen ? "is-open" : ""} ${item.key === "medicamentos" ? "pp-navGroup--medicamentos" : ""}`}
@@ -709,7 +778,7 @@ export default function Principal() {
                     title={
                       item.key === "bot-whatsapp" && botNotificationTitle
                         ? `Abrir Bot WhatsApp · ${botNotificationTitle}`
-                        : "Abrir en una pestaña nueva"
+                        : `${item.label} · Abrir en una pestaña nueva`
                     }
                     aria-label={
                       item.key === "bot-whatsapp" && botNotificationTitle
@@ -760,12 +829,14 @@ export default function Principal() {
                   <button
                     className={`pp-nav__item ${active ? "is-active" : ""}`}
                     type="button"
-                    aria-expanded={groupOpen}
+                    aria-expanded={groupVisible}
                     onClick={(event) => toggleGroup(item, event)}
                     onDoubleClick={(event) =>
                       handleGroupDoubleClick(item, event)
                     }
-                    title="Un clic para desplegar; doble clic para ingresar"
+                    title={!isMobileNavigation && !sidebarExpanded
+                      ? `${item.label} · Ingresar (expandí el menú para ver más opciones)`
+                      : `${item.label} · Un clic para desplegar; doble clic para ingresar`}
                   >
                     <span className="pp-nav__icon">
                       <FontAwesomeIcon icon={item.icon} />
@@ -778,6 +849,7 @@ export default function Principal() {
                       `pp-nav__item ${isActive ? "is-active" : ""}`
                     }
                     to={item.path}
+                    title={item.label}
                     onClick={closeOpenGroup}
                   >
                     <span className="pp-nav__icon">
@@ -787,14 +859,14 @@ export default function Principal() {
                   </NavLink>
                 )}
                 {item.children ? (
-                  <div className="pp-navSub" aria-hidden={!groupOpen}>
+                  <div className="pp-navSub" aria-hidden={!groupVisible}>
                     {item.key === "medicamentos" ? (
                       [
                         { key: "med", label: "Medicamentos" },
                         { key: "dolor", label: "Tratamiento del dolor" },
                       ].map((section) => {
                         const children = item.children.filter((child) => child.key.startsWith(`${section.key}-`));
-                        const sectionOpen = groupOpen && openMedicationSection === section.key;
+                        const sectionOpen = groupVisible && openMedicationSection === section.key;
                         const sectionActive = children.some((child) => location.pathname === child.path || location.pathname.startsWith(`${child.path}/`));
                         return (
                           <div className={`pp-navSection ${sectionOpen ? "is-open" : ""}`} key={section.key}>
@@ -803,7 +875,7 @@ export default function Principal() {
                               className={`pp-navSub__item pp-navSection__toggle ${sectionActive ? "is-active" : ""}`}
                               aria-expanded={sectionOpen}
                               aria-controls={`pp-nav-section-${section.key}`}
-                              tabIndex={groupOpen ? undefined : -1}
+                              tabIndex={groupVisible ? undefined : -1}
                               onClick={() => setOpenMedicationSection((current) => current === section.key ? null : section.key)}
                             >
                               <span className="pp-navSub__label">{section.label}</span>
@@ -813,7 +885,7 @@ export default function Principal() {
                               <div className="pp-navSection__clip">
                                 <div className="pp-navSection__links">
                                   {children.map((child) => (
-                                    <NavLink key={child.key} end={false} tabIndex={groupOpen && sectionOpen ? undefined : -1}
+                                    <NavLink key={child.key} end={false} tabIndex={sectionOpen ? undefined : -1}
                                       className={({ isActive }) => `pp-navSub__item ${isActive ? "is-active" : ""}`} to={child.path}>
                                       <span className="pp-navSub__dot" />
                                       <span className="pp-navSub__label">{child.label}</span>
@@ -826,7 +898,7 @@ export default function Principal() {
                         );
                       })
                     ) : item.children.map((child) => (
-                      <NavLink key={child.key} end
+                      <NavLink key={child.key} end tabIndex={groupVisible ? undefined : -1}
                         className={({ isActive }) => `pp-navSub__item ${isActive ? "is-active" : ""}`}
                         to={child.path}>
                         <span className="pp-navSub__dot" />
